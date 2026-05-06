@@ -505,6 +505,12 @@ def create_tables():
             logger.info('Default admin created: admin / Admin@1234')
 
 
+# Initialize DB when module is loaded (needed for gunicorn)
+create_tables()
+
+
 if __name__ == '__main__':
     create_tables()
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    port = int(os.environ.get('PORT', 5000))
+    debug = os.environ.get('FLASK_ENV') != 'production'
+    app.run(debug=debug, host='0.0.0.0', port=port)
