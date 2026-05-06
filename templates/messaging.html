@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Messaging - Secure Campus{% endblock %}
+
+{% block content %}
+<div class="page-header fade-in">
+  <h1><i class="fas fa-envelope"></i> Secure Messaging</h1>
+  <p>Send encrypted messages between campuses</p>
+</div>
+
+<div class="messaging-layout">
+  <!-- Compose panel -->
+  <div class="compose-panel fade-in">
+    <h2><i class="fas fa-pen"></i> Compose Message</h2>
+    <div class="form-group">
+      <label><i class="fas fa-user"></i> Recipient</label>
+      <select id="receiverId" class="form-input">
+        <option value="">— Broadcast to all —</option>
+        {% for user in users %}
+        <option value="{{ user.id }}">
+          {{ user.username }} (Campus {{ user.campus }})
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label><i class="fas fa-comment"></i> Message</label>
+      <textarea id="messageContent" class="form-input" rows="5"
+                placeholder="Type your secure message here..."></textarea>
+    </div>
+    <button onclick="sendMessage()" class="btn btn-primary btn-block">
+      <i class="fas fa-paper-plane"></i> Send Message
+    </button>
+    <div id="sendStatus" class="send-status"></div>
+  </div>
+
+  <!-- Inbox / Sent tabs -->
+  <div class="messages-panel fade-in">
+    <div class="tab-bar">
+      <button class="tab-btn active" onclick="switchTab('inbox', this)">
+        <i class="fas fa-inbox"></i> Inbox
+      </button>
+      <button class="tab-btn" onclick="switchTab('sent', this)">
+        <i class="fas fa-paper-plane"></i> Sent
+      </button>
+    </div>
+
+    <!-- Inbox -->
+    <div id="inbox" class="tab-content active">
+      {% if messages_recv %}
+        {% for msg in messages_recv %}
+        <div class="message-card {% if not msg.is_read %}unread{% endif %}">
+          <div class="msg-header">
+            <span class="msg-from"><i class="fas fa-user-circle"></i> {{ msg.sender.username }}</span>
+            <span class="campus-route">
+              <span class="campus-badge campus-{{ msg.campus_from|lower }}">{{ msg.campus_from }}</span>
+              <i class="fas fa-arrow-right"></i>
+              <span class="campus-badge campus-{{ msg.campus_to|lower }}">{{ msg.campus_to }}</span>
+            </span>
+            <span class="msg-time">{{ msg.timestamp.strftime('%b %d, %H:%M') }}</span>
+          </div>
+          <div class="msg-body">{{ msg.content }}</div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state">
+          <i class="fas fa-inbox"></i>
+          <p>Your inbox is empty.</p>
+        </div>
+      {% endif %}
+    </div>
+
+    <!-- Sent -->
+    <div id="sent" class="tab-content">
+      {% if messages_sent %}
+        {% for msg in messages_sent %}
+        <div class="message-card sent-msg">
+          <div class="msg-header">
+            <span class="msg-from"><i class="fas fa-paper-plane"></i>
+              To: {{ msg.receiver.username if msg.receiver else 'Broadcast' }}
+            </span>
+            <span class="campus-route">
+              <span class="campus-badge campus-{{ msg.campus_from|lower }}">{{ msg.campus_from }}</span>
+              <i class="fas fa-arrow-right"></i>
+              <span class="campus-badge campus-{{ msg.campus_to|lower }}">{{ msg.campus_to }}</span>
+            </span>
+            <span class="msg-time">{{ msg.timestamp.strftime('%b %d, %H:%M') }}</span>
+          </div>
+          <div class="msg-body">{{ msg.content }}</div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty-state">
+          <i class="fas fa-paper-plane"></i>
+          <p>No sent messages yet.</p>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+async function sendMessage() {
+  const receiverId = document.getElementById('receiverId').value;
+  const content    = document.getElementById('messageContent').value.trim();
+  const status     = document.getElementById('sendStatus');
+
+  if (!content) {
+    showStatus(status, 'Please enter a message.', 'error');
+    return;
+  }
+
+  try {
+    const res = await fetch('/send-message', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ receiver_id: receiverId || null, content })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showStatus(status, 'Message sent successfully!', 'success');
+      document.getElementById('messageContent').value = '';
+      setTimeout(() => location.reload(), 1500);
+    } else {
+      showStatus(status, data.error || 'Failed to send.', 'error');
+    }
+  } catch (e) {
+    showStatus(status, 'Network error.', 'error');
+  }
+}
+
+function showStatus(el, msg, type) {
+  el.textContent = msg;
+  el.className = 'send-status ' + type;
+  el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 4000);
+}
+
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(tab).classList.add('active');
+  btn.classList.add('active');
+}
+</script>
+{% endblock %}

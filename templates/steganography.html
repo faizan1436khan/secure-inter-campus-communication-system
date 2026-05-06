@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% block title %}Steganography - Secure Campus{% endblock %}
+
+{% block content %}
+<div class="page-header fade-in">
+  <h1><i class="fas fa-eye-slash"></i> Image Steganography</h1>
+  <p>Hide and extract secret messages inside images using LSB encoding</p>
+</div>
+
+<div class="steg-layout">
+  <!-- Hide message -->
+  <div class="steg-card fade-in">
+    <div class="steg-card-header">
+      <i class="fas fa-lock"></i>
+      <h2>Hide Message in Image</h2>
+    </div>
+
+    <div class="form-group">
+      <label><i class="fas fa-image"></i> Upload Image (PNG/JPG)</label>
+      <div class="file-drop-zone" id="hideDropZone" onclick="document.getElementById('hideImage').click()">
+        <i class="fas fa-cloud-upload-alt"></i>
+        <p>Click or drag & drop an image</p>
+        <span id="hideFileName">No file selected</span>
+      </div>
+      <input type="file" id="hideImage" accept="image/*" style="display:none"
+             onchange="previewImage(this, 'hidePreview', 'hideFileName')" />
+    </div>
+
+    <div class="form-group">
+      <img id="hidePreview" class="img-preview" style="display:none" alt="Preview" />
+    </div>
+
+    <div class="form-group">
+      <label><i class="fas fa-comment-dots"></i> Secret Message</label>
+      <textarea id="hideMessage" class="form-input" rows="4"
+                placeholder="Enter the secret message to hide..."></textarea>
+    </div>
+
+    <button onclick="hideMessage()" class="btn btn-primary btn-block">
+      <i class="fas fa-magic"></i> Hide Message
+    </button>
+
+    <div id="hideStatus" class="send-status"></div>
+
+    <div id="hideResult" style="display:none" class="steg-result">
+      <h3><i class="fas fa-check-circle"></i> Message Hidden Successfully!</h3>
+      <img id="resultImage" class="img-preview" alt="Result" />
+      <a id="downloadBtn" class="btn btn-success btn-block" download="steg_image.png">
+        <i class="fas fa-download"></i> Download Image
+      </a>
+    </div>
+  </div>
+
+  <!-- Extract message -->
+  <div class="steg-card fade-in">
+    <div class="steg-card-header extract">
+      <i class="fas fa-unlock"></i>
+      <h2>Extract Hidden Message</h2>
+    </div>
+
+    <div class="form-group">
+      <label><i class="fas fa-image"></i> Upload Steg Image</label>
+      <div class="file-drop-zone" id="extractDropZone" onclick="document.getElementById('extractImage').click()">
+        <i class="fas fa-cloud-upload-alt"></i>
+        <p>Click or drag & drop the steg image</p>
+        <span id="extractFileName">No file selected</span>
+      </div>
+      <input type="file" id="extractImage" accept="image/*" style="display:none"
+             onchange="previewImage(this, 'extractPreview', 'extractFileName')" />
+    </div>
+
+    <div class="form-group">
+      <img id="extractPreview" class="img-preview" style="display:none" alt="Preview" />
+    </div>
+
+    <button onclick="extractMessage()" class="btn btn-secondary btn-block">
+      <i class="fas fa-search"></i> Extract Message
+    </button>
+
+    <div id="extractStatus" class="send-status"></div>
+
+    <div id="extractResult" style="display:none" class="steg-result">
+      <h3><i class="fas fa-envelope-open-text"></i> Extracted Message:</h3>
+      <div class="extracted-message" id="extractedText"></div>
+      <button onclick="copyMessage()" class="btn btn-outline btn-block">
+        <i class="fas fa-copy"></i> Copy Message
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Info section -->
+<div class="info-card fade-in">
+  <h3><i class="fas fa-info-circle"></i> How LSB Steganography Works</h3>
+  <div class="info-grid">
+    <div class="info-item">
+      <i class="fas fa-image"></i>
+      <h4>1. Select Image</h4>
+      <p>Choose a PNG or JPG image as the carrier.</p>
+    </div>
+    <div class="info-item">
+      <i class="fas fa-code"></i>
+      <h4>2. Encode Message</h4>
+      <p>The message is converted to binary and embedded in the least significant bits of each pixel.</p>
+    </div>
+    <div class="info-item">
+      <i class="fas fa-download"></i>
+      <h4>3. Download</h4>
+      <p>Download the modified image — visually identical to the original.</p>
+    </div>
+    <div class="info-item">
+      <i class="fas fa-unlock"></i>
+      <h4>4. Extract</h4>
+      <p>Upload the steg image to reveal the hidden message.</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function previewImage(input, previewId, nameId) {
+  const file = input.files[0];
+  if (!file) return;
+  document.getElementById(nameId).textContent = file.name;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById(previewId);
+    img.src = e.target.result;
+    img.style.display = 'block';
+  };
+  reader.readAsDataURL(file);
+}
+
+async function hideMessage() {
+  const imageFile = document.getElementById('hideImage').files[0];
+  const message   = document.getElementById('hideMessage').value.trim();
+  const status    = document.getElementById('hideStatus');
+
+  if (!imageFile) { showStatus(status, 'Please select an image.', 'error'); return; }
+  if (!message)   { showStatus(status, 'Please enter a message.', 'error'); return; }
+
+  const formData = new FormData();
+  formData.append('image', imageFile);
+  formData.append('message', message);
+
+  showStatus(status, 'Processing...', 'info');
+
+  try {
+    const res  = await fetch('/steg-hide', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (data.success) {
+      const imgSrc = 'data:image/png;base64,' + data.image_data;
+      document.getElementById('resultImage').src = imgSrc;
+      document.getElementById('downloadBtn').href = imgSrc;
+      document.getElementById('hideResult').style.display = 'block';
+      showStatus(status, 'Message hidden successfully!', 'success');
+    } else {
+      showStatus(status, data.error || 'Failed to hide message.', 'error');
+    }
+  } catch (e) {
+    showStatus(status, 'Network error.', 'error');
+  }
+}
+
+async function extractMessage() {
+  const imageFile = document.getElementById('extractImage').files[0];
+  const status    = document.getElementById('extractStatus');
+
+  if (!imageFile) { showStatus(status, 'Please select an image.', 'error'); return; }
+
+  const formData = new FormData();
+  formData.append('image', imageFile);
+
+  showStatus(status, 'Extracting...', 'info');
+
+  try {
+    const res  = await fetch('/steg-extract', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (data.success) {
+      document.getElementById('extractedText').textContent = data.message || '(empty)';
+      document.getElementById('extractResult').style.display = 'block';
+      showStatus(status, 'Message extracted!', 'success');
+    } else {
+      showStatus(status, data.error || 'Failed to extract.', 'error');
+    }
+  } catch (e) {
+    showStatus(status, 'Network error.', 'error');
+  }
+}
+
+function copyMessage() {
+  const text = document.getElementById('extractedText').textContent;
+  navigator.clipboard.writeText(text).then(() => alert('Copied to clipboard!'));
+}
+
+function showStatus(el, msg, type) {
+  el.textContent = msg;
+  el.className = 'send-status ' + type;
+  el.style.display = 'block';
+  if (type !== 'info') setTimeout(() => { el.style.display = 'none'; }, 4000);
+}
+
+// Drag & drop
+['hideDropZone', 'extractDropZone'].forEach(id => {
+  const zone = document.getElementById(id);
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    const inputId = id === 'hideDropZone' ? 'hideImage' : 'extractImage';
+    const nameId  = id === 'hideDropZone' ? 'hideFileName' : 'extractFileName';
+    const prevId  = id === 'hideDropZone' ? 'hidePreview' : 'extractPreview';
+    const input   = document.getElementById(inputId);
+    input.files   = e.dataTransfer.files;
+    previewImage(input, prevId, nameId);
+  });
+});
+</script>
+{% endblock %}

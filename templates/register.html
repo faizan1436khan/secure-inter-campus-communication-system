@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Register - Secure Campus{% endblock %}
+
+{% block content %}
+<div class="auth-container fade-in">
+  <div class="auth-card auth-card-wide">
+    <div class="auth-header">
+      <i class="fas fa-user-plus auth-icon"></i>
+      <h1>Create Account</h1>
+      <p>Join the Secure Campus Communication System</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('register') }}" class="auth-form" id="registerForm">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="username"><i class="fas fa-user"></i> Username</label>
+          <input type="text" id="username" name="username" required
+                 placeholder="Choose a username" class="form-input" />
+        </div>
+        <div class="form-group">
+          <label for="email"><i class="fas fa-envelope"></i> Email</label>
+          <input type="email" id="email" name="email" required
+                 placeholder="your@email.com" class="form-input" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="password"><i class="fas fa-lock"></i> Password</label>
+        <input type="password" id="password" name="password" required
+               placeholder="Create a strong password" class="form-input"
+               oninput="checkPasswordStrength(this.value)" />
+        <!-- Strength bar -->
+        <div class="strength-bar-wrap">
+          <div class="strength-bar" id="strengthBar"></div>
+        </div>
+        <div class="strength-label" id="strengthLabel"></div>
+        <ul class="pw-requirements" id="pwReqs">
+          <li id="req-len"   class="req"><i class="fas fa-times-circle"></i> At least 8 characters</li>
+          <li id="req-upper" class="req"><i class="fas fa-times-circle"></i> Uppercase letter</li>
+          <li id="req-lower" class="req"><i class="fas fa-times-circle"></i> Lowercase letter</li>
+          <li id="req-num"   class="req"><i class="fas fa-times-circle"></i> Number</li>
+          <li id="req-spec"  class="req"><i class="fas fa-times-circle"></i> Special character</li>
+        </ul>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="campus"><i class="fas fa-university"></i> Campus</label>
+          <select id="campus" name="campus" required class="form-input">
+            <option value="">Select Campus</option>
+            <option value="A">Campus A</option>
+            <option value="B">Campus B</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="role"><i class="fas fa-user-tag"></i> Role</label>
+          <select id="role" name="role" class="form-input">
+            <option value="user">User</option>
+            <option value="admin">Admin (first only)</option>
+          </select>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block" id="submitBtn">
+        <i class="fas fa-user-plus"></i> Create Account
+      </button>
+    </form>
+
+    <div class="auth-footer">
+      <p>Already have an account? <a href="{{ url_for('login') }}">Login here</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function checkPasswordStrength(pw) {
+  const bar   = document.getElementById('strengthBar');
+  const label = document.getElementById('strengthLabel');
+
+  const checks = {
+    'req-len':   pw.length >= 8,
+    'req-upper': /[A-Z]/.test(pw),
+    'req-lower': /[a-z]/.test(pw),
+    'req-num':   /\d/.test(pw),
+    'req-spec':  /[!@#$%^&*(),.?":{}|<>]/.test(pw)
+  };
+
+  let score = Object.values(checks).filter(Boolean).length;
+
+  // Update requirement icons
+  for (const [id, passed] of Object.entries(checks)) {
+    const el = document.getElementById(id);
+    const icon = el.querySelector('i');
+    if (passed) {
+      el.classList.add('met');
+      icon.className = 'fas fa-check-circle';
+    } else {
+      el.classList.remove('met');
+      icon.className = 'fas fa-times-circle';
+    }
+  }
+
+  // Update bar
+  const levels = ['', 'very-weak', 'weak', 'fair', 'strong', 'very-strong'];
+  const labels = ['', 'Very Weak', 'Weak', 'Fair', 'Strong', 'Very Strong'];
+  bar.className = 'strength-bar ' + (levels[score] || '');
+  bar.style.width = (score * 20) + '%';
+  label.textContent = pw.length ? labels[score] : '';
+  label.className = 'strength-label ' + (levels[score] || '');
+}
+</script>
+{% endblock %}

@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard - Secure Campus{% endblock %}
+
+{% block content %}
+<div class="page-header fade-in">
+  <h1><i class="fas fa-user-shield"></i> Admin Dashboard</h1>
+  <p>Monitor users, messages, and system activity</p>
+</div>
+
+<!-- Admin stats -->
+<div class="stats-grid fade-in">
+  <div class="stat-card">
+    <div class="stat-icon"><i class="fas fa-users"></i></div>
+    <div class="stat-info">
+      <h3>{{ total_users }}</h3>
+      <p>Total Users</p>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon"><i class="fas fa-envelope"></i></div>
+    <div class="stat-info">
+      <h3>{{ total_messages }}</h3>
+      <p>Total Messages</p>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon"><i class="fas fa-list-alt"></i></div>
+    <div class="stat-info">
+      <h3>{{ total_logs }}</h3>
+      <p>Activity Logs</p>
+    </div>
+  </div>
+</div>
+
+<!-- Tab bar -->
+<div class="tab-bar fade-in">
+  <button class="tab-btn active" onclick="switchAdminTab('users', this)">
+    <i class="fas fa-users"></i> Users
+  </button>
+  <button class="tab-btn" onclick="switchAdminTab('logs', this)">
+    <i class="fas fa-list-alt"></i> Activity Logs
+  </button>
+</div>
+
+<!-- Users tab -->
+<div id="users" class="tab-content active fade-in">
+  <div class="table-card">
+    <div class="table-toolbar">
+      <input type="text" id="userSearch" class="form-input search-input"
+             placeholder="Search users..." oninput="filterTable('userTable', this.value)" />
+    </div>
+    <table class="data-table" id="userTable">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Username</th>
+          <th>Email</th>
+          <th>Campus</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Joined</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="userTableBody">
+        <tr><td colspan="8" class="loading-row"><i class="fas fa-spinner fa-spin"></i> Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Logs tab -->
+<div id="logs" class="tab-content fade-in">
+  <div class="table-card">
+    <div class="table-toolbar">
+      <input type="text" id="logSearch" class="form-input search-input"
+             placeholder="Search logs..." oninput="filterTable('logTable', this.value)" />
+      <select id="logFilter" class="form-input filter-select" onchange="loadLogs()">
+        <option value="">All statuses</option>
+        <option value="success">Success</option>
+        <option value="failed">Failed</option>
+        <option value="warning">Warning</option>
+      </select>
+    </div>
+    <table class="data-table" id="logTable">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>User</th>
+          <th>Action</th>
+          <th>Details</th>
+          <th>IP</th>
+          <th>Status</th>
+          <th>Time</th>
+        </tr>
+      </thead>
+      <tbody id="logTableBody">
+        <tr><td colspan="7" class="loading-row"><i class="fas fa-spinner fa-spin"></i> Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Load users on page load
+document.addEventListener('DOMContentLoaded', () => {
+  loadUsers();
+  loadLogs();
+});
+
+async function loadUsers() {
+  const res   = await fetch('/admin/users');
+  const users = await res.json();
+  const tbody = document.getElementById('userTableBody');
+  tbody.innerHTML = users.map(u => `
+    <tr>
+      <td>${u.id}</td>
+      <td><i class="fas fa-user-circle"></i> ${u.username}</td>
+      <td>${u.email}</td>
+      <td><span class="campus-badge campus-${u.campus.toLowerCase()}">Campus ${u.campus}</span></td>
+      <td><span class="badge badge-${u.role === 'admin' ? 'warning' : 'info'}">${u.role}</span></td>
+      <td><span class="badge badge-${u.is_active ? 'success' : 'danger'}">${u.is_active ? 'Active' : 'Inactive'}</span></td>
+      <td>${u.created_at}</td>
+      <td>
+        <button onclick="toggleUser(${u.id}, this)" class="btn btn-sm btn-${u.is_active ? 'danger' : 'success'}">
+          <i class="fas fa-${u.is_active ? 'ban' : 'check'}"></i>
+          ${u.is_active ? 'Deactivate' : 'Activate'}
+        </button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function loadLogs() {
+  const res  = await fetch('/admin/logs');
+  const logs = await res.json();
+  const filter = document.getElementById('logFilter').value;
+  const filtered = filter ? logs.filter(l => l.status === filter) : logs;
+  const tbody = document.getElementById('logTableBody');
+  tbody.innerHTML = filtered.map(l => `
+    <tr>
+      <td>${l.id}</td>
+      <td><i class="fas fa-user"></i> ${l.user}</td>
+      <td>${l.action}</td>
+      <td>${l.details || '—'}</td>
+      <td><code>${l.ip_address}</code></td>
+      <td><span class="badge badge-${l.status}">${l.status}</span></td>
+      <td>${l.timestamp}</td>
+    </tr>
+  `).join('');
+}
+
+async function toggleUser(userId, btn) {
+  const res  = await fetch(`/admin/toggle-user/${userId}`, { method: 'POST' });
+  const data = await res.json();
+  if (data.success) {
+    loadUsers();
+  } else {
+    alert(data.error || 'Failed to toggle user.');
+  }
+}
+
+function switchAdminTab(tab, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(tab).classList.add('active');
+  btn.classList.add('active');
+}
+
+function filterTable(tableId, query) {
+  const rows = document.querySelectorAll(`#${tableId} tbody tr`);
+  const q = query.toLowerCase();
+  rows.forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}
