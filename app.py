@@ -310,8 +310,11 @@ def messaging():
     users = User.query.filter(User.id != current_user.id).all()
     messages_sent = Message.query.filter_by(sender_id=current_user.id)\
                                  .order_by(Message.timestamp.desc()).all()
-    messages_recv = Message.query.filter_by(receiver_id=current_user.id)\
-                                 .order_by(Message.timestamp.desc()).all()
+    messages_recv = Message.query.filter(
+        (Message.receiver_id == current_user.id) |
+        (Message.receiver_id == None)
+    ).filter(Message.sender_id != current_user.id)\
+     .order_by(Message.timestamp.desc()).all()
     # Mark received as read
     for m in messages_recv:
         if not m.is_read:
@@ -354,7 +357,8 @@ def send_message():
 def get_messages():
     msgs = Message.query.filter(
         (Message.sender_id == current_user.id) |
-        (Message.receiver_id == current_user.id)
+        (Message.receiver_id == current_user.id) |
+        (Message.receiver_id == None)  # broadcast messages
     ).order_by(Message.timestamp.desc()).limit(50).all()
 
     result = []
